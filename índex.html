@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Reservas — Área de Lazer</title>
+<style>
+  :root{
+    --bg:#f6f8fa;
+    --card:#ffffff;
+    --muted:#6b7280;
+    --accent:#0f172a;
+    --primary:#0b5dd7;
+    --danger:#c8273a;
+    --glass: rgba(255,255,255,0.7);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;color:var(--accent);background:linear-gradient(180deg,#eef2ff 0%,var(--bg) 100%);padding:18px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  header h1{margin:0;font-size:1.2rem}
+  header p{margin:0;color:var(--muted);font-size:0.9rem}
+  .wrap{display:grid;grid-template-columns:1fr 420px;gap:18px;margin-top:18px}
+  @media(max-width:920px){.wrap{grid-template-columns:1fr}}
+  .card{background:var(--card);padding:16px;border-radius:10px;box-shadow:0 6px 20px rgba(12,18,24,0.06)}
+  form label{display:block;margin-bottom:10px;font-size:0.95rem}
+  input[type="text"], input[type="email"], input[type="datetime-local"], select, textarea{
+    width:100%;padding:10px;border-radius:8px;border:1px solid #e6e9ef;background:#fff;font-size:0.95rem;
+  }
+  textarea{resize:vertical}
+  .row{display:flex;gap:8px}
+  .row .col{flex:1}
+  button{background:var(--primary);color:#fff;padding:10px 14px;border:0;border-radius:8px;cursor:pointer}
+  button.secondary{background:#e6eefc;color:var(--primary);border:1px solid #cfe0ff}
+  button.danger{background:var(--danger)}
+  .small{font-size:0.86rem;color:var(--muted)}
+  .age{display:flex;align-items:center;gap:8px;margin-top:6px}
+  #message{margin-top:10px;min-height:18px}
+  ul.bookings{list-style:none;padding:0;margin:0;max-height:52vh;overflow:auto}
+  ul.bookings li{padding:10px;border-radius:8px;border:1px solid #f1f5f9;margin-bottom:8px;background:linear-gradient(180deg,#fff,#fbfdff)}
+  .meta{font-size:0.85rem;color:var(--muted)}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .tools{display:flex;gap:8px;align-items:center}
+  .filters{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+  .foot{margin-top:12px;color:var(--muted);font-size:0.85rem;text-align:center}
+  .badge{display:inline-block;padding:4px 8px;border-radius:999px;background:#f1f5f9;font-size:0.78rem;color:var(--muted)}
+  .flexbetween{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .export-area{display:flex;gap:8px;align-items:center}
+  input[type="file"]{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Área de Lazer — Sistema de Reservas</h1>
+    <p class="small">Reserve formalmente um quarto (1–69). Sistema local (IndexedDB) — funciona offline.</p>
+  </div>
+  <div class="badge">Local &amp; Privado</div>
+</header>
+
+<div class="wrap">
+  <!-- main -->
+  <div class="card">
+    <div class="flexbetween">
+      <h2 style="margin:0">Nova Reserva</h2>
+      <div class="small">Quartos 1 — 69</div>
+    </div>
+
+    <form id="bookingForm" autocomplete="off" style="margin-top:12px">
+      <label>
+        Nome completo *
+        <input type="text" id="name" required placeholder="Seu nome completo" />
+      </label>
+
+      <label>
+        E-mail (opcional)
+        <input type="email" id="email" placeholder="seu@exemplo.com" />
+      </label>
+
+      <div class="row">
+        <div class="col">
+          <label>
+            Quarto *
+            <select id="roomId"></select>
+          </label>
+        </div>
+        <div class="col">
+          <label>
+            Duração estimada (minutos)
+            <input type="number" id="duration" min="15" step="15" value="60" />
+          </label>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col">
+          <label>Início (data/hora) *</label>
+          <input type="datetime-local" id="startAt" required />
+        </div>
+        <div class="col">
+          <label>Fim (data/hora) *</label>
+          <input type="datetime-local" id="endAt" required />
+        </div>
+      </div>
+
+      <label>
+        Observações
+        <textarea id="notes" rows="3" placeholder="Ex.: preferência de ambiente"></textarea>
+      </label>
+
+      <label class="age">
+        <input type="checkbox" id="ageCheck" required />
+        <span class="small">Confirmo que tenho 18 anos ou mais *</span>
+      </label>
+
+      <div class="controls" style="margin-top:12px">
+        <button type="submit">Reservar</button>
+        <button type="button" class="secondary" id="fillNowBtn">Preencher agora</button>
+        <button type="button" class="secondary" id="clearAllBtn">Limpar todas reservas</button>
+        <div style="margin-left:auto" class="small" id="dbStatus">DB: inicializando...</div>
+      </div>
+
+      <div id="message" class="small"></div>
+    </form>
+
+    <div style="margin-top:14px;">
+      <div class="flexbetween">
+        <div>
+          <strong>Ajuda rápida:</strong>
+          <div class="small">Escolha horário e quarto. O sistema evita reservas concorrentes no mesmo quarto.</div>
+        </div>
+        <div class="export-area">
+          <label for="fileInput" class="small secondary" style="padding:6px 10px;border-radius:8px;cursor:pointer">Importar</label>
+          <input type="file" id="fileInput" accept=".json" />
+          <button id="exportBtn" class="secondary">Exportar JSON</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- sidebar -->
+  <aside class="card">
+    <h3 style="margin-top:0">Reservas próximas</h3>
+
+    <div class="filters">
+      <select id="filterRoom">
+        <option value="">Todos os quartos</option>
+      </select>
+
+      <input type="date" id="filterDate" class="small" />
+      <button id="applyFilter" class="secondary">Filtrar</button>
+      <button id="resetFilter" class="secondary">Resetar</button>
+    </div>
+
+    <ul id="bookingsList" class="bookings" aria-live="polite"></ul>
+
+    <div style="margin-top:10px" class="small">
+      <strong>Total:</strong> <span id="count">0</span>
+    </div>
+
+    <div class="foot">
+      <small>Dados locais — apenas você vê. Use export/import para backup.</small>
+    </div>
+  </aside>
+</div>
+
+<script>
+/*
+  Sistema de reservas single-file usando IndexedDB.
+  - Cole, salve como reservas.html e abra no navegador.
+  - IndexedDB armazena objectStore "bookings" com chaves autoincrement.
+  - Checagem de conflito: para o mesmo roomId, overlap se (a.end > new.start && a.start < new.end)
+*/
+
+// ---------- IndexedDB util ----------
+const DB_NAME = 'reservas_cabare';
+const STORE = 'bookings';
+let db = null;
+
+function openDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(STORE)) {
+        const os = d.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
+        os.createIndex('roomId', 'roomId', { unique: false });
+        os.createIndex('startAt', 'startAt', { unique: false });
+      }
+    };
+    req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function addBooking(obj) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    const req = store.add(obj);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function getAllBookings() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const store = tx.objectStore(STORE);
+    const req = store.getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function deleteBooking(id) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    const req = store.delete(id);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function clearAllBookings() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    const req = store.clear();
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+// ---------- UI helpers ----------
+const roomSelect = document.getElementById('roomId');
+const filterRoom = document.getElementById('filterRoom');
+const bookingsList = document.getElementById('bookingsList');
+const bookingForm = document.getElementById('bookingForm');
+const messageEl = document.getElementById('message');
+const dbStatus = document.getElementById('dbStatus');
+const countEl = document.getElementById('count');
+
+function populateRooms() {
+  roomSelect.innerHTML = '';
+  filterRoom.innerHTML = '<option value="">Todos os quartos</option>';
+  for (let i=1; i<=69; i++){
+    const name = 'Quarto ' + i;
+    const opt = document.createElement('option'); opt.value = i; opt.textContent = name;
+    const fopt = opt.cloneNode(true);
+    roomSelect.appendChild(opt);
+    filterRoom.appendChild(fopt);
+  }
+}
+
+function showMessage(txt, ok=true) {
+  messageEl.textContent = txt;
+  messageEl.style.color = ok ? 'green' : 'crimson';
+  setTimeout(()=> { messageEl.textContent = ''; }, 5000);
+}
+
+function isoLocal(dt) {
+  // Ensure we store ISO strings (without timezone conversion problems)
+  return new Date(dt).toISOString();
+}
+function parseISO(s) { return new Date(s); }
+
+function formatLocal(s) {
+  if (!s) return '';
+  const d = new Date(s);
+  return d.toLocaleString();
+}
+
+// ---------- business logic ----------
+async function loadAndRender(filter={}) {
+  const arr = await getAllBookings();
+  const now = new Date();
+  // sort by startAt asc
+  arr.sort((a,b)=> new Date(a.startAt) - new Date(b.startAt));
+  // apply filter
+  let filtered = arr;
+  if (filter.roomId) filtered = filtered.filter(x => String(x.roomId) === String(filter.roomId));
+  if (filter.date) {
+    const target = new Date(filter.date);
+    filtered = filtered.filter(b => {
+      const s = new Date(b.startAt);
+      return s.getFullYear()===target.getFullYear() && s.getMonth()===target.getMonth() && s.getDate()===target.getDate();
+    });
+  }
+  // render
+  bookingsList.innerHTML = '';
+  if (filtered.length === 0) {
+    bookingsList.innerHTML = '<li class="small">Nenhuma reserva encontrada.</li>';
+  } else {
+    for (const b of filtered) {
+      const li = document.createElement('li');
+      const s = formatLocal(b.startAt);
+      const e = formatLocal(b.endAt);
+      li.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <div>
+            <strong>${escapeHtml(b.customerName)}</strong> — <span class="small">Quarto ${b.roomId}</span>
+            <div class="meta">${s} → ${e}</div>
+            <div class="small">${b.email ? escapeHtml(b.email) : ''} ${b.notes ? ' • ' + escapeHtml(b.notes) : ''}</div>
+          </div>
+          <div style="text-align:right">
+            <button class="secondary" data-id="${b.id}" data-act="cancel">Cancelar</button>
+          </div>
+        </div>
+      `;
+      bookingsList.appendChild(li);
+    }
+  }
+  countEl.textContent = filtered.length;
+}
+
+function escapeHtml(str){
+  if(!str) return '';
+  return str.replace(/[&<>"']/g, (m)=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+async function checkConflicts(roomId, startAt, endAt) {
+  const all = await getAllBookings();
+  const conflicts = all.filter(b => {
+    if (String(b.roomId) !== String(roomId)) return false;
+    // overlap if b.endAt > startAt && b.startAt < endAt
+    return (new Date(b.endAt) > new Date(startAt)) && (new Date(b.startAt) < new Date(endAt));
+  });
+  return conflicts;
+}
+
+// ---------- events ----------
+bookingForm.addEventListener('submit', async (ev)=>{
+  ev.preventDefault();
+  const name = document.getElementById('name').value.trim();
+  const email = document.getElementById('email').value.trim();
+  const roomId = document.getElementById('roomId').value;
+  const startAtRaw = document.getElementById('startAt').value;
+  const endAtRaw = document.getElementById('endAt').value;
+  const notes = document.getElementById('notes').value.trim();
+  const ageCheck = document.getElementById('ageCheck').checked;
+
+  if(!name || !roomId || !startAtRaw || !endAtRaw) {
+    showMessage('Preencha todos os campos obrigatórios (*)', false);
+    return;
+  }
+  if(!ageCheck){
+    showMessage('Você precisa confirmar que tem 18 anos ou mais.', false);
+    return;
+  }
+
+  const startAt = new Date(startAtRaw);
+  const endAt = new Date(endAtRaw);
+  if (isNaN(startAt) || isNaN(endAt)) {
+    showMessage('Datas inválidas.', false); return;
+  }
+  if (endAt <= startAt) {
+    showMessage('A hora de término deve ser posterior ao início.', false); return;
+  }
+  // conflict check
+  const conflicts = await checkConflicts(roomId, startAt.toISOString(), endAt.toISOString());
+  if (conflicts.length > 0) {
+    showMessage('Conflito: esse quarto já está reservado nesse horário.', false);
+    return;
+  }
+  // save
+  const newBooking = {
+    customerName: name,
+    email: email || null,
+    roomId: Number(roomId),
+    startAt: startAt.toISOString(),
+    endAt: endAt.toISOString(),
+    notes: notes || null,
+    createdAt: new Date().toISOString()
+  };
+  try {
+    const id = await addBooking(newBooking);
+    showMessage('Reserva criada com sucesso (ID ' + id + ')');
+    bookingForm.reset();
+    // optionally set default end based on duration
+    loadAndRender(getFilter());
+  } catch (err) {
+    console.error(err);
+    showMessage('Erro ao salvar reserva.', false);
+  }
+});
+
+// quick-fill button: preenche horário para agora + duração
+document.getElementById('fillNowBtn').addEventListener('click', ()=>{
+  const now = new Date();
+  const dur = parseInt(document.getElementById('duration').value || '60',10);
+  const later = new Date(now.getTime() + dur*60000);
+  // set inputs value in datetime-local format
+  document.getElementById('startAt').value = toDatetimeLocalString(now);
+  document.getElementById('endAt').value = toDatetimeLocalString(later);
+});
+
+function toDatetimeLocalString(d) {
+  const pad = (n)=> String(n).padStart(2,'0');
+  const YYYY = d.getFullYear();
+  const MM = pad(d.getMonth()+1);
+  const DD = pad(d.getDate());
+  const hh = pad(d.getHours());
+  const mm = pad(d.getMinutes());
+  return `${YYYY}-${MM}-${DD}T${hh}:${mm}`;
+}
+
+// cancel reservation
+bookingsList.addEventListener('click', async (ev)=>{
+  const btn = ev.target.closest('button[data-act="cancel"]');
+  if(!btn) return;
+  const id = Number(btn.dataset.id);
+  if(!confirm('Confirmar cancelamento da reserva #' + id + '?')) return;
+  try {
+    await deleteBooking(id);
+    showMessage('Reserva cancelada.');
+    loadAndRender(getFilter());
+  } catch (err) {
+    console.error(err); showMessage('Erro ao cancelar.', false);
+  }
+});
+
+// clear all with confirmation
+document.getElementById('clearAllBtn').addEventListener('click', async ()=>{
+  if(!confirm('Apagar TODAS as reservas desta base local? A ação não pode ser desfeita.')) return;
+  await clearAllBookings();
+  showMessage('Todas as reservas foram apagadas.');
+  loadAndRender(getFilter());
+});
+
+// filters
+document.getElementById('applyFilter').addEventListener('click', ()=> {
+  loadAndRender(getFilter());
+});
+document.getElementById('resetFilter').addEventListener('click', ()=> {
+  document.getElementById('filterDate').value = '';
+  document.getElementById('filterRoom').value = '';
+  loadAndRender({});
+});
+function getFilter(){
+  const room = document.getElementById('filterRoom').value;
+  const date = document.getElementById('filterDate').value || null;
+  const f = {};
+  if (room) f.roomId = room;
+  if (date) f.date = date;
+  return f;
+}
+
+// export/import
+document.getElementById('exportBtn').addEventListener('click', async ()=>{
+  const all = await getAllBookings();
+  const dataStr = JSON.stringify(all, null, 2);
+  const blob = new Blob([dataStr], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'reservas_export.json'; document.body.appendChild(a); a.click();
+  a.remove(); URL.revokeObjectURL(url);
+});
+
+document.getElementById('fileInput').addEventListener('change', async (ev)=>{
+  const f = ev.target.files[0];
+  if (!f) return;
+  try {
+    const txt = await f.text();
+    const arr = JSON.parse(txt);
+    if (!Array.isArray(arr)) throw new Error('Formato inválido');
+    // save each item (skip id if exists; we'll add as new)
+    for (const it of arr) {
+      const toSave = {
+        customerName: it.customerName || 'Sem nome',
+        email: it.email || null,
+        roomId: Number(it.roomId) || 1,
+        startAt: new Date(it.startAt).toISOString(),
+        endAt: new Date(it.endAt).toISOString(),
+        notes: it.notes || null,
+        importedAt: new Date().toISOString()
+      };
+      await addBooking(toSave);
+    }
+    showMessage('Importação concluída.');
+    loadAndRender(getFilter());
+  } catch (err) {
+    console.error(err); showMessage('Erro na importação: ' + err.message, false);
+  } finally {
+    ev.target.value = '';
+  }
+});
+
+// ---------- init ----------
+(async function init(){
+  populateRooms();
+  try {
+    await openDb();
+    dbStatus.textContent = 'DB: pronto';
+    dbStatus.style.color = 'green';
+  } catch (err) {
+    console.error(err);
+    dbStatus.textContent = 'DB: erro';
+    dbStatus.style.color = 'crimson';
+  }
+  // prefill filters and initial data load
+  loadAndRender({});
+})();
+
+</script>
+</body>
+</html>
